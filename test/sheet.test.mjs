@@ -62,3 +62,16 @@ test('пустой файл и не-PNG дают понятную ошибку',
   await assert.rejects(buildSheet([Buffer.alloc(0)], p), (e) => e instanceof InputError && e.code === 'empty_file');
   await assert.rejects(buildSheet([Buffer.from('hello')], p), (e) => e instanceof InputError && e.code === 'invalid_png');
 });
+
+test('PNG 2001×2000 отклоняется как превышение предела, а не как повреждённый', async () => {
+  const big = await solid(2001, 2000, '#ffffff');
+  const p = { columns: 1, cellWidth: 64, cellHeight: 64, gap: 0 };
+  await assert.rejects(buildSheet([big], p), (e) =>
+    e instanceof InputError && e.code === 'too_many_pixels' && e.message.includes('2001×2000'));
+});
+
+test('PNG ровно 2000×2000 (4 000 000 пикселей) принимается', async () => {
+  const edge = await solid(2000, 2000, '#00ff00');
+  const { layout } = await buildSheet([edge], { columns: 1, cellWidth: 64, cellHeight: 64, gap: 0 });
+  assert.deepEqual([layout.items[0].width, layout.items[0].height], [64, 64]);
+});

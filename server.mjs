@@ -8,6 +8,7 @@ import path from 'node:path';
 import { config, limits, jobDir, log, appDir } from './src/config.mjs';
 import { openDb, transaction, describeJob } from './src/db.mjs';
 import { parseParams, ParamsError } from './src/params.mjs';
+import { isBusy } from './src/completion.mjs';
 
 const db = openDb();
 const app = express();
@@ -79,6 +80,11 @@ app.post('/api/jobs', prepareJob, upload.array('files', limits.maxFiles), (req, 
     if (error instanceof ParamsError) {
       log('job_rejected', { jobId: id, reason: 'invalid_params', message: error.message });
       return sendError(res, 400, 'invalid_params', error.message);
+    }
+    if (isBusy(error)) {
+      // БД занята дольше busy_timeout: задание не создано, файлы удалены.
+      log('job_rejected', { jobId: id, reason: 'db_busy' });
+      return sendError(res, 503, 'db_busy', 'База данных временно занята, отправьте файлы ещё раз');
     }
     throw error;
   }

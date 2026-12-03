@@ -50,11 +50,13 @@ export function computeLayout(sizes, params) {
 }
 
 // Прочитать размеры входа и убедиться, что это PNG RGB/RGBA допустимого размера.
+// metadata() читает только заголовок PNG, поэтому предел пикселей здесь НЕ передаём:
+// иначе sharp отклонит большую картинку той же ошибкой, что и битый файл.
 async function inspect(buffer, position) {
   if (buffer.length === 0) throw new InputError('empty_file', `Файл №${position} пустой`);
   let meta;
   try {
-    meta = await sharp(buffer, { limitInputPixels: limits.maxPixels }).metadata();
+    meta = await sharp(buffer, { limitInputPixels: false }).metadata();
   } catch {
     throw new InputError('invalid_png', `Файл №${position} не является корректным PNG`);
   }
@@ -62,8 +64,15 @@ async function inspect(buffer, position) {
   if (meta.channels < 3) {
     throw new InputError('unsupported_png', `Файл №${position}: нужен PNG RGB или RGBA, а не оттенки серого`);
   }
-  if (meta.width * meta.height > limits.maxPixels) {
-    throw new InputError('too_many_pixels', `Файл №${position} больше 4 000 000 пикселей`);
+  if (!meta.width || !meta.height) {
+    throw new InputError('invalid_png', `Файл №${position}: в заголовке PNG нет размеров`);
+  }
+  const pixels = meta.width * meta.height;
+  const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  if (pixels > limits.maxPixels) {
+    throw new InputError('too_many_pixels',
+      `Файл №${position}: ${meta.width}×${meta.height} = ${fmt(pixels)} пикселей, ` +
+      `допускается не больше ${fmt(limits.maxPixels)} (например, 2000×2000)`);
   }
   return { width: meta.width, height: meta.height };
 }
@@ -76,7 +85,10 @@ async function makeThumb(buffer, item, position) {
       .resize(item.width, item.height, { fit: 'fill' })
       .png()
       .toBuffer();
-  } catch {
+  } catch (error) {
+    if (/pixel limit/i.test(String(error?.message))) {
+      throw new InputError('too_many_pixels', `Файл №${position} больше допустимых 4 000 000 пикселей`);
+    }
     throw new InputError('invalid_png', `Файл №${position} повреждён и не может быть прочитан`);
   }
 }

@@ -14,7 +14,8 @@ cd "$SRC"
 # 1. Проверки до любых изменений.
 [[ -x /usr/local/bin/node ]] || { echo 'Нет /usr/local/bin/node: сначала установите Node 24.' >&2; exit 1; }
 CODE_FILES=(server.mjs worker.mjs process-job.mjs package.json package-lock.json
-            src/config.mjs src/db.mjs src/params.mjs src/sheet.mjs)
+            src/config.mjs src/db.mjs src/params.mjs src/sheet.mjs
+            src/completion.mjs src/recovery.mjs)
 WEB_FILES=(public/index.html public/app.js)
 DEPLOY_FILES=(deploy/filelab-api.service deploy/filelab-worker.service deploy/filelab.nginx deploy/filelab.env)
 for f in "${CODE_FILES[@]}" "${WEB_FILES[@]}" "${DEPLOY_FILES[@]}"; do
